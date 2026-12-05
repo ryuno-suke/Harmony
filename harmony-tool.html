@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ハモリくん</title>
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--ink:#222;--sub:#777;--acc:#2b7a6b;--acc2:#e07a3f;--line:#e2ded4}
+@media (prefers-color-scheme:dark){:root{--bg:#161a19;--card:#212726;--ink:#eee;--sub:#9aa;--acc:#4fc3a8;--acc2:#f0955a;--line:#333b39}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Hiragino Sans",sans-serif;padding:16px;max-width:560px;margin-inline:auto}
+h1{font-size:20px;margin:4px 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{font-size:13px;color:var(--sub);margin:0 0 8px;font-weight:600}
+button,select{font:inherit;color:inherit}
+.start{width:100%;padding:14px;font-size:17px;border:0;border-radius:12px;background:var(--acc);color:#fff;font-weight:700}
+.start.on{background:#b64a4a}
+.warn{font-size:12.5px;color:var(--sub);margin:8px 2px 0;line-height:1.5}
+.disp{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center}
+.disp .big{font-size:44px;font-weight:700;line-height:1.1;min-height:50px}
+.disp .small{font-size:13px;color:var(--sub);min-height:18px}
+.disp .lab{font-size:12px;color:var(--sub);margin-bottom:2px}
+.disp .h .big{color:var(--acc2)}
+.disp .m .big{color:var(--acc)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select{padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--card);padding:9px 14px}
+.seg button.sel{background:var(--acc);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.grid button{padding:14px 8px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-weight:600}
+.grid button.sel{background:var(--acc2);color:#fff;border-color:var(--acc2)}
+.chips{display:grid;grid-template-columns:repeat(12,1fr);gap:3px}
+.chip{text-align:center;font-size:11px;padding:8px 0;border-radius:6px;background:var(--bg);color:var(--sub);border:1px solid transparent}
+.chip.in{background:var(--card);color:var(--ink);border-color:var(--line)}
+.chip.now{background:var(--acc);color:#fff}
+.chip.harm{background:var(--acc2);color:#fff}
+label.sl{display:block;font-size:13px;margin:8px 0 2px}
+input[type=range]{width:100%}
+.mini{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 12px;font-size:14px}
+.est{font-size:14px;margin:8px 0}
+.small{font-size:12.5px;color:var(--sub)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<h1>🎤 ハモリくん</h1>
+
+<div class="card">
+  <button id="start" class="start">スタート（マイクを使う）</button>
+  <p class="warn">⚠️ ハモリ音は<b>イヤホン</b>で聴いてね。スピーカーから出すと、マイクが自分のハモリを拾って音程がぐちゃぐちゃになります。曲は別の機器のスピーカーで流してください。</p>
+  <p class="warn" id="status"></p>
+</div>
+
+<div class="card">
+  <div class="disp">
+    <div class="m"><div class="lab">今の音</div><div class="big" id="curJa">–</div><div class="small" id="curEn">&nbsp;</div></div>
+    <div class="h"><div class="lab">ハモリ</div><div class="big" id="harJa">–</div><div class="small" id="harEn">&nbsp;</div></div>
+  </div>
+  <div class="chips" id="chips" style="margin-top:12px"></div>
+  <p class="small" style="margin:6px 0 0">薄い枠＝キーの音階 / 緑＝今の音 / オレンジ＝ハモリ</p>
+</div>
+
+<div class="card">
+  <h2>ハモリの種類</h2>
+  <div class="grid" id="modes"></div>
+</div>
+
+<div class="card">
+  <h2>キー（曲の調）</h2>
+  <div class="row">
+    <select id="tonic"></select>
+    <div class="seg" id="mm"><button data-m="0" class="sel">長調</button><button data-m="1">短調</button></div>
+  </div>
+  <p class="small" style="margin:8px 0 0">例：ハ長調(C)とイ短調(Am)は同じ音階なので、ハモリも同じになります。</p>
+  <div class="est" id="est">自動推定：まだデータが足りません（曲を流して歌って/流してみてね）</div>
+  <div class="row">
+    <button class="mini" id="apply">推定したキーにする</button>
+    <button class="mini" id="reset">推定をリセット</button>
+    <label class="small"><input type="checkbox" id="auto"> 自動で反映</label>
+  </div>
+</div>
+
+<div class="card">
+  <h2>調整</h2>
+  <label class="sl">ハモリの音量 <span id="volv"></span></label>
+  <input type="range" id="vol" min="0" max="100" value="50">
+  <label class="sl">マイク感度（小さい音も拾う ←→ 大きい音だけ拾う）</label>
+  <input type="range" id="thr" min="1" max="100" value="20">
+  <p class="small" id="lvl">入力レベル：–</p>
+</div>
+
+<p class="small">曲に合わせて口ずさむ/曲を流すと、メロディの音を追いかけます。伴奏が大きいと外れやすいので、ボーカルが目立つ場所で試してね。</p>
+
+<script>
+//==PURE-START
+const NOTE_EN=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const NOTE_JA=['ド','ド♯','レ','レ♯','ミ','ファ','ファ♯','ソ','ソ♯','ラ','ラ♯','シ'];
+const MAJOR=[0,2,4,5,7,9,11], MINOR=[0,2,3,5,7,8,10];
+function freqToMidi(f){return 69+12*Math.log2(f/440)}
+function midiToFreq(m){return 440*Math.pow(2,(m-69)/12)}
+
+// YIN法による音程検出。buf: Float32Array(長さは偶数)。見つからなければ null
+function yin(buf,sr,fmin,fmax,thr){
+  const W=Math.floor(buf.length/2);
+  const tauMax=Math.min(W-1,Math.floor(sr/fmin));
+  const tauMin=Math.max(2,Math.floor(sr/fmax));
+  const d=new Float32Array(tauMax+2);
+  for(let tau=1;tau<=tauMax;tau++){
+    let s=0;
+    for(let j=0;j<W;j++){const x=buf[j]-buf[j+tau];s+=x*x}
+    d[tau]=s;
+  }
+  const c=new Float32Array(tauMax+2);
+  c[0]=1;let run=0;
+  for(let tau=1;tau<=tauMax;tau++){run+=d[tau];c[tau]=run>0?d[tau]*tau/run:1}
+  let tau=-1;
+  for(let t=tauMin;t<=tauMax;t++){
+    if(c[t]<thr){while(t+1<=tauMax&&c[t+1]<c[t])t++;tau=t;break}
+  }
+  if(tau<0)return null;
+  let t0=tau;
+  if(tau>1&&tau<tauMax){
+    const a=c[tau-1],b=c[tau],e=c[tau+1],den=2*(a-2*b+e);
+    if(den!==0)t0=tau+(a-e)/den;
+  }
+  return {freq:sr/t0,clarity:1-c[tau]};
+}
+
+// キーの音階に含まれる MIDI ノート一覧（0〜127）
+function buildScale(tonic,minor){
+  const set=minor?MINOR:MAJOR,out=[];
+  for(let m=0;m<128;m++){if(set.includes(((m-tonic)%12+12)%12))out.push(m)}
+  return out;
+}
+// 音階内で一番近い音のインデックス
+function nearestIdx(scale,midi){
+  let best=0,bd=1e9;
+  for(let i=0;i<scale.length;i++){const d=Math.abs(scale[i]-midi);if(d<bd){bd=d;best=i}}
+  return best;
+}
+// offsets: 音階上の度数のずれ（3度上=+2, 5度上=+4, オクターブ=±7）
+function harmonize(scale,midi,offsets){
+  const i=nearestIdx(scale,midi);
+  return {base:scale[i],notes:offsets.map(o=>scale[i+o]).filter(x=>x!==undefined)};
+}
+// Krumhansl-Schmuckler法によるキー推定
+const KK_MAJ=[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88];
+const KK_MIN=[6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
+function corr(a,b){
+  const n=a.length;let ma=0,mb=0;for(let i=0;i<n;i++){ma+=a[i];mb+=b[i]}ma/=n;mb/=n;
+  let num=0,da=0,db=0;
+  for(let i=0;i<n;i++){const x=a[i]-ma,y=b[i]-mb;num+=x*y;da+=x*x;db+=y*y}
+  return da&&db?num/Math.sqrt(da*db):0;
+}
+function estimateKey(hist){
+  let best=null;
+  for(let t=0;t<12;t++){
+    const rot=[];for(let i=0;i<12;i++)rot.push(hist[(i+t)%12]);
+    for(const minor of [0,1]){
+      const s=corr(rot,minor?KK_MIN:KK_MAJ);
+      if(!best||s>best.score)best={tonic:t,minor,score:s};
+    }
+  }
+  return best;
+}
+//==PURE-END
+
+const HARM_MODES=[
+  {id:'off',name:'ハモリなし',off:[]},
+  {id:'t3u',name:'3度上',off:[2]},
+  {id:'t3d',name:'3度下',off:[-2]},
+  {id:'p5u',name:'5度上',off:[4]},
+  {id:'p5d',name:'5度下',off:[-3]},
+  {id:'o8u',name:'オクターブ上',off:[7]},
+  {id:'o8d',name:'オクターブ下',off:[-7]},
+  {id:'tri',name:'3声（3度＋5度上）',off:[2,4]}
+];
+const $=id=>document.getElementById(id);
+let mode=HARM_MODES[1], tonic=0, minor=0, scale=buildScale(0,0);
+let ctx=null, analyser=null, stream=null, running=false;
+let voices=[], master=null, buf=null;
+const hist=new Array(12).fill(0); let histFrames=0, lastEst=null;
+const recent=[]; let lastVoiced=0, curNote=null, lastFrame=0, lastEstTime=0;
+
+// ---- UI 構築 ----
+(function buildUI(){
+  const sel=$('tonic');
+  for(let i=0;i<12;i++){const o=document.createElement('option');o.value=i;o.textContent=NOTE_EN[i]+'（'+NOTE_JA[i]+'）';sel.appendChild(o)}
+  const g=$('modes');
+  HARM_MODES.forEach(m=>{
+    const b=document.createElement('button');b.textContent=m.name;b.dataset.id=m.id;
+    if(m===mode)b.classList.add('sel');
+    b.onclick=()=>{mode=m;[...g.children].forEach(x=>x.classList.toggle('sel',x===b))};
+    g.appendChild(b);
+  });
+  const ch=$('chips');
+  for(let i=0;i<12;i++){const d=document.createElement('div');d.className='chip';d.textContent=NOTE_JA[i];ch.appendChild(d)}
+  sel.onchange=()=>{tonic=+sel.value;refreshScale()};
+  [...$('mm').children].forEach(b=>b.onclick=()=>{minor=+b.dataset.m;refreshScale()});
+  $('vol').oninput=updateVol; updateVol();
+  $('apply').onclick=applyEstimate;
+  $('reset').onclick=()=>{hist.fill(0);histFrames=0;lastEst=null;$('est').textContent='自動推定：リセットしました'};
+  $('start').onclick=()=>running?stop():start();
+  refreshScale();
+})();
+function refreshScale(){
+  scale=buildScale(tonic,minor);
+  $('tonic').value=tonic;
+  [...$('mm').children].forEach(b=>b.classList.toggle('sel',+b.dataset.m===minor));
+  const set=minor?MINOR:MAJOR;
+  [...$('chips').children].forEach((c,i)=>c.classList.toggle('in',set.includes(((i-tonic)%12+12)%12)));
+}
+function updateVol(){$('volv').textContent=$('vol').value+'%';if(master&&ctx)master.gain.setTargetAtTime(+$('vol').value/100*0.5,ctx.currentTime,0.02)}
+function applyEstimate(){if(lastEst){tonic=lastEst.tonic;minor=lastEst.minor;refreshScale()}}
+
+// ---- オーディオ ----
+async function start(){
+  try{
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  }catch(e){
+    $('status').textContent='マイクを使えませんでした：'+(e&&e.message?e.message:e)+'（ブラウザのマイク許可と、https:// か localhost で開いているか確認してね）';
+    return;
+  }
+  await ctx.resume();
+  const src=ctx.createMediaStreamSource(stream);
+  const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=110;
+  const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;
+  analyser=ctx.createAnalyser();analyser.fftSize=4096;
+  src.connect(hp);hp.connect(lp);lp.connect(analyser); // 分析専用。出力にはつながない
+  buf=new Float32Array(analyser.fftSize);
+
+  master=ctx.createGain();master.gain.value=+$('vol').value/100*0.5;
+  const tone=ctx.createBiquadFilter();tone.type='lowpass';tone.frequency.value=2200;
+  master.connect(tone);tone.connect(ctx.destination);
+  voices=[0,1].map(()=>{
+    const o=ctx.createOscillator();o.type='triangle';o.frequency.value=440;
+    const g=ctx.createGain();g.gain.value=0;
+    o.connect(g);g.connect(master);o.start();
+    return {o,g};
+  });
+  running=true;
+  $('start').textContent='ストップ';$('start').classList.add('on');
+  $('status').textContent='聴いています…（イヤホンをつけてね）';
+  requestAnimationFrame(loop);
+}
+function stop(){
+  running=false;
+  voices.forEach(v=>{try{v.o.stop()}catch(e){}});voices=[];
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  if(ctx)ctx.close();
+  ctx=null;
+  $('start').textContent='スタート（マイクを使う）';$('start').classList.remove('on');
+  $('status').textContent='停止しました';
+  $('curJa').textContent='–';$('harJa').textContent='–';$('curEn').innerHTML='&nbsp;';$('harEn').innerHTML='&nbsp;';
+  paintChips(null,[]);
+}
+function silence(){voices.forEach(v=>v.g.gain.setTargetAtTime(0,ctx.currentTime,0.05))}
+
+function paintChips(now,harm){
+  [...$('chips').children].forEach((c,i)=>{
+    c.classList.toggle('now',now===i);
+    c.classList.toggle('harm',now!==i&&harm.includes(i));
+  });
+}
+const nm=m=>{const p=((m%12)+12)%12;return {ja:NOTE_JA[p],en:NOTE_EN[p]+(Math.floor(m/12)-1),pc:p}};
+
+function loop(ts){
+  if(!running)return;
+  requestAnimationFrame(loop);
+  if(ts-lastFrame<28)return; // 約35fps
+  lastFrame=ts;
+  analyser.getFloatTimeDomainData(buf);
+  let sum=0;for(let i=0;i<buf.length;i++)sum+=buf[i]*buf[i];
+  const rms=Math.sqrt(sum/buf.length);
+  const thr=0.002+(+$('thr').value/100)*0.06;
+  $('lvl').textContent='入力レベル：'+'■'.repeat(Math.min(20,Math.round(rms/0.4*200)))+' '+(rms>thr?'（拾ってる）':'（小さい）');
+  let res=null;
+  if(rms>thr)res=yin(buf,ctx.sampleRate,130,1000,0.15);
+  const now=performance.now();
+  if(res&&res.clarity>0.85){
+    lastVoiced=now;
+    recent.push(Math.round(freqToMidi(res.freq)));
+    if(recent.length>5)recent.shift();
+    // 直近3フレームが同じ音になったら確定（ブレ対策）
+    if(recent.length>=3){
+      const a=recent.slice(-3);
+      if(a[0]===a[1]&&a[1]===a[2]&&a[2]!==curNote){curNote=a[2];onNote(curNote)}
+      else if(a[2]===curNote){/* 継続 */}
+    }
+    // キー推定用ヒストグラム
+    hist[((Math.round(freqToMidi(res.freq))%12)+12)%12]+=res.clarity;histFrames++;
+    if(now-lastEstTime>1000&&histFrames>40){lastEstTime=now;updateEstimate()}
+  }else if(now-lastVoiced>250){
+    if(curNote!==null){curNote=null;recent.length=0;silence();
+      $('curJa').textContent='–';$('curEn').innerHTML='&nbsp;';$('harJa').textContent='–';$('harEn').innerHTML='&nbsp;';paintChips(null,[])}
+  }
+}
+function onNote(m){
+  const n=nm(m);
+  $('curJa').textContent=n.ja;$('curEn').textContent=n.en;
+  const h=harmonize(scale,m,mode.off);
+  const pcs=h.notes.map(x=>((x%12)+12)%12);
+  if(h.notes.length){
+    const hn=nm(h.notes[0]);
+    $('harJa').textContent=h.notes.length>1?h.notes.map(x=>nm(x).ja).join('+'):hn.ja;
+    $('harEn').textContent=h.notes.map(x=>nm(x).en).join(' + ');
+  }else{$('harJa').textContent='–';$('harEn').innerHTML='&nbsp;'}
+  paintChips(n.pc,pcs);
+  const t=ctx.currentTime;
+  voices.forEach((v,i)=>{
+    if(h.notes[i]!==undefined){
+      v.o.frequency.setTargetAtTime(midiToFreq(h.notes[i]),t,0.015);
+      v.g.gain.setTargetAtTime(h.notes.length>1?0.6:0.9,t,0.03);
+    }else v.g.gain.setTargetAtTime(0,t,0.03);
+  });
+}
+function updateEstimate(){
+  const e=estimateKey(hist);lastEst=e;
+  const name=NOTE_EN[e.tonic]+(e.minor?'m（短調）':'（長調）');
+  const rel=e.minor?NOTE_EN[(e.tonic+3)%12]+'（長調）':NOTE_EN[(e.tonic+9)%12]+'m（短調）';
+  $('est').textContent='自動推定：'+name+'　※同じ音階の '+rel+' とは区別できません';
+  if($('auto').checked)applyEstimate();
+}
+</script>
+</body>
+</html>
